@@ -92,7 +92,9 @@ NEXT_PUBLIC_COLLAB_WS_URL=ws://localhost:1234
 ## 测试
 
 ```bash
-pnpm test
+pnpm test                    # 单元测试
+pnpm --filter web lint       # 代码规范检查
+pnpm build                   # 正式构建（会顺带做类型检查）
 ```
 
 ## 相关

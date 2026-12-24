@@ -19,7 +19,7 @@ type ElementContentProps = {
   onOpenInsert?: (target: HTMLElement) => void;
 };
 
-const blockShell = "group/block relative -ml-[52px] pl-[52px] py-0.5";
+const blockShell = "group/block relative isolate -ml-[52px] pl-[52px] py-0.5";
 
 export function ElementContent({
   attributes,

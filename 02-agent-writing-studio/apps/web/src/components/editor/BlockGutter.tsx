@@ -6,11 +6,12 @@ type BlockGutterProps = {
 };
 
 export function BlockGutter({ onOpenMenu, onOpenInsert }: BlockGutterProps) {
+  // 会渲染在 <p>、<h1> 等标签内部，这些标签里不允许出现 <div>
   return (
     <>
-      <div className="pointer-events-none absolute inset-y-0 left-[44px] right-0 rounded-md bg-transparent transition-colors group-focus-within/block:bg-[#e8f3ff] group-hover/block:bg-zinc-50/80" />
-      <div className="pointer-events-none absolute left-[44px] top-0 bottom-0 w-[2px] rounded-full bg-[#3370ff] opacity-0 group-focus-within/block:opacity-100" />
-      <div className="absolute left-0 top-1 z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/block:opacity-100 group-focus-within/block:opacity-100">
+      <span className="pointer-events-none absolute -z-10 inset-y-0 left-[44px] right-0 rounded-md bg-transparent transition-colors group-focus-within/block:bg-[#e8f3ff] group-hover/block:bg-zinc-50/80" />
+      <span className="pointer-events-none absolute -z-10 left-[44px] top-0 bottom-0 w-[2px] rounded-full bg-[#3370ff] opacity-0 group-focus-within/block:opacity-100" />
+      <span className="absolute left-0 top-1 z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/block:opacity-100 group-focus-within/block:opacity-100">
         <button
           type="button"
           contentEditable={false}
@@ -31,7 +32,7 @@ export function BlockGutter({ onOpenMenu, onOpenInsert }: BlockGutterProps) {
         >
           <PlusIcon />
         </button>
-      </div>
+      </span>
     </>
   );
 }

@@ -1,6 +1,8 @@
 import { Editor, Element, Path, Transforms } from "slate";
 import { createBlockId } from "@hello-agent/shared";
 import type { BlockElement, BlockType } from "@hello-agent/shared";
+import { getBlockDefaults } from "./block-defaults";
+import { slateToMarkdown } from "./markdown";
 import { setBlockType } from "./plugins";
 
 function createBlock(type: BlockType): BlockElement {
@@ -8,13 +10,8 @@ function createBlock(type: BlockType): BlockElement {
     id: createBlockId(),
     type,
     children: [{ text: "" }],
+    ...getBlockDefaults(type),
   };
-  if (type === "divider") block.children = [{ text: "" }];
-  if (type === "image") {
-    block.url = "";
-    block.alt = "";
-  }
-  if (type === "code-block") block.language = "typescript";
   return block;
 }
 
@@ -64,7 +61,13 @@ export function duplicateBlockAt(editor: Editor, path: number[]) {
 
 export async function copyBlockAt(editor: Editor, path: number[]) {
   const topPath = getTopLevelBlockPath(editor, path);
-  const text = Editor.string(editor, topPath);
+  const [node] = Editor.node(editor, topPath);
+  const block = node as BlockElement;
+  // 表格和链接卡片的内容不在正文文字里，复制成 markdown 才不会丢，粘贴时可还原
+  const text =
+    block.type === "table" || block.type === "link-card"
+      ? slateToMarkdown([block]).trim()
+      : Editor.string(editor, topPath);
   await navigator.clipboard.writeText(text);
 }
 

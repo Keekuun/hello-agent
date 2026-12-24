@@ -12,7 +12,11 @@ export type BlockMenuIcon =
   | "code"
   | "quote"
   | "divider"
-  | "image";
+  | "image"
+  | "todo"
+  | "callout"
+  | "table"
+  | "link";
 
 export interface BlockTypeOption {
   label: string;
@@ -20,6 +24,13 @@ export interface BlockTypeOption {
   type: BlockType;
   icon: BlockMenuIcon;
 }
+
+const CONTENT_BLOCK_OPTIONS: BlockTypeOption[] = [
+  { label: "待办事项", shortLabel: "☑", type: "todo-item", icon: "todo" },
+  { label: "提示框", shortLabel: "!", type: "callout", icon: "callout" },
+  { label: "表格", shortLabel: "▦", type: "table", icon: "table" },
+  { label: "链接卡片", shortLabel: "↗", type: "link-card", icon: "link" },
+];
 
 export const BLOCK_TYPE_OPTIONS: BlockTypeOption[] = [
   { label: "正文", shortLabel: "T", type: "paragraph", icon: "text" },
@@ -34,6 +45,7 @@ export const BLOCK_TYPE_OPTIONS: BlockTypeOption[] = [
   { label: "引用", shortLabel: "❝", type: "blockquote", icon: "quote" },
   { label: "分隔线", shortLabel: "—", type: "divider", icon: "divider" },
   { label: "图片", shortLabel: "🖼", type: "image", icon: "image" },
+  ...CONTENT_BLOCK_OPTIONS,
 ];
 
 export interface BlockActionItem {
@@ -52,7 +64,7 @@ export const BLOCK_ACTION_ITEMS: BlockActionItem[] = [
   { id: "add-below", label: "在下方添加", shortcut: "Enter" },
 ];
 
-export const INSERT_QUICK_OPTIONS: BlockTypeOption[] = BLOCK_TYPE_OPTIONS.slice(
-  0,
-  8,
-);
+export const INSERT_QUICK_OPTIONS: BlockTypeOption[] = [
+  ...BLOCK_TYPE_OPTIONS.slice(0, 8),
+  ...CONTENT_BLOCK_OPTIONS,
+];

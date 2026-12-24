@@ -15,6 +15,10 @@ const COMMANDS: { label: string; type: BlockType; hint: string }[] = [
   { label: "代码块", type: "code-block", hint: "```" },
   { label: "分隔线", type: "divider", hint: "---" },
   { label: "图片", type: "image", hint: "url" },
+  { label: "待办事项", type: "todo-item", hint: "[] " },
+  { label: "提示框", type: "callout", hint: "!! " },
+  { label: "表格", type: "table", hint: "" },
+  { label: "链接卡片", type: "link-card", hint: "url" },
 ];
 
 export function SlashMenu({

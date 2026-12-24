@@ -1,9 +1,19 @@
 import { Editor, Element, Point, Range, Transforms } from "slate";
 import { createBlockId } from "@hello-agent/shared";
 import type { BlockElement, BlockType } from "@hello-agent/shared";
+import { getBlockDefaults } from "./block-defaults";
 import { HEADING_TYPES, LIST_TYPES } from "./types";
 
-const VOID_BLOCK_TYPES = new Set<BlockType>(["divider", "image"]);
+const VOID_BLOCK_TYPES = new Set<BlockType>([
+  "divider",
+  "image",
+  "table",
+  "link-card",
+]);
+
+export function isVoidBlockType(type: BlockType): boolean {
+  return VOID_BLOCK_TYPES.has(type);
+}
 
 export function selectAllDocument(editor: Editor) {
   Transforms.select(editor, {
@@ -65,8 +75,21 @@ export function withBlocks<T extends Editor>(editor: T): T {
       insertBreak();
       return;
     }
+    const isTodo = block.type === "todo-item";
+    if (isTodo && Editor.string(editor, path) === "") {
+      Transforms.setNodes(editor, { type: "paragraph" }, { at: path });
+      return;
+    }
     Transforms.splitNodes(editor, { always: true });
     const nextPath = [...path.slice(0, -1), path[path.length - 1] + 1];
+    if (isTodo) {
+      Transforms.setNodes(
+        editor,
+        { id: createBlockId(), checked: false },
+        { at: nextPath },
+      );
+      return;
+    }
     Transforms.setNodes(
       editor,
       { id: createBlockId(), type: "paragraph", children: [{ text: "" }] },
@@ -95,7 +118,10 @@ export function setBlockType(editor: Editor, type: BlockType) {
   });
   if (!match) return;
   const [, path] = match;
-  const props: Partial<BlockElement> = { type };
+  const props: Partial<BlockElement> = {
+    ...getBlockDefaults(type, Editor.string(editor, path)),
+    type,
+  };
   if (type === "list-item") {
     props.type = "list-item";
   }
@@ -115,17 +141,8 @@ export function insertBlock(editor: Editor, type: BlockType) {
     id: createBlockId(),
     type,
     children: [{ text: "" }],
+    ...getBlockDefaults(type),
   };
-  if (type === "divider") {
-    block.children = [{ text: "" }];
-  }
-  if (type === "image") {
-    block.url = "";
-    block.alt = "";
-  }
-  if (type === "code-block") {
-    block.language = "typescript";
-  }
   Transforms.insertNodes(editor, block);
 }
 

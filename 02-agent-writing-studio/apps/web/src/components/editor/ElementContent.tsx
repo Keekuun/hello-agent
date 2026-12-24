@@ -2,8 +2,20 @@
 
 import type { ReactNode } from "react";
 import type { RenderElementProps } from "slate-react";
-import type { BlockElement } from "@hello-agent/shared";
+import type { BlockElement, CalloutTone } from "@hello-agent/shared";
+import { getCalloutConfig } from "@/lib/slate/callout";
 import { BlockGutter } from "./BlockGutter";
+import { CalloutToneButton } from "./CalloutToneButton";
+import { LinkCardBlock } from "./LinkCardBlock";
+import { TableBlock } from "./TableBlock";
+import { TodoCheckbox } from "./TodoCheckbox";
+
+const CALLOUT_CLASS: Record<CalloutTone, string> = {
+  info: "border-blue-200 bg-blue-50",
+  success: "border-emerald-200 bg-emerald-50",
+  warning: "border-amber-200 bg-amber-50",
+  danger: "border-red-200 bg-red-50",
+};
 
 function mergeClassName(...classes: Array<string | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -219,6 +231,66 @@ export function ElementContent({
             <div className="border border-dashed border-zinc-300 rounded-lg p-8 text-center text-zinc-400 text-sm">
               在元数据中设置图片 URL
             </div>
+          )}
+          {children}
+        </div>
+      );
+    case "todo-item":
+      return (
+        <div
+          {...attributes}
+          data-block-id={block.id}
+          className={mergeClassName(
+            blockShell,
+            "my-0.5 flex gap-2 text-[15px] leading-7",
+            highlightClass,
+          )}
+          style={style}
+        >
+          {gutter}
+          <TodoCheckbox element={block} />
+          <div
+            className={`min-w-0 flex-1 ${
+              block.checked ? "text-zinc-400 line-through" : "text-zinc-800"
+            }`}
+          >
+            {children}
+          </div>
+        </div>
+      );
+    case "callout":
+      return (
+        <div
+          {...attributes}
+          data-block-id={block.id}
+          className={mergeClassName(blockShell, "my-2", highlightClass)}
+          style={style}
+        >
+          {gutter}
+          <div
+            className={`relative flex gap-2 rounded-lg border px-3 py-2 text-[15px] leading-7 text-zinc-800 ${
+              CALLOUT_CLASS[getCalloutConfig(block.tone).tone]
+            }`}
+          >
+            <CalloutToneButton element={block} />
+            <div className="min-w-0 flex-1">{children}</div>
+          </div>
+        </div>
+      );
+    case "table":
+    case "link-card":
+      return (
+        <div
+          {...attributes}
+          data-block-id={block.id}
+          className={mergeClassName(blockShell, "my-3", highlightClass)}
+          style={style}
+        >
+          {gutter}
+          {block.type === "table" ? (
+            <TableBlock element={block} />
+          ) : (
+            <LinkCardBlock element={block} />
           )}
           {children}
         </div>

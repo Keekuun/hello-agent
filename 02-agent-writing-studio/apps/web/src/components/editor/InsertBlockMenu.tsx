@@ -5,6 +5,9 @@ import type { BlockType } from "@hello-agent/shared";
 import { INSERT_QUICK_OPTIONS } from "./block-menu-config";
 import type { InsertMenuAnchor } from "./EditorChromeContext";
 
+const MENU_MAX_HEIGHT = 480;
+const VIEWPORT_MARGIN = 16;
+
 export function InsertBlockMenu({
   anchor,
   onSelect,
@@ -16,7 +19,14 @@ export function InsertBlockMenu({
 }) {
   if (typeof document === "undefined") return null;
 
-  const top = anchor.rect.bottom + 6;
+  // 靠近页面底部时上移，避免菜单超出屏幕
+  const top = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(
+      anchor.rect.bottom + 6,
+      window.innerHeight - MENU_MAX_HEIGHT - VIEWPORT_MARGIN,
+    ),
+  );
   const left = Math.max(16, anchor.rect.left - 8);
 
   return createPortal(
@@ -28,8 +38,8 @@ export function InsertBlockMenu({
         onClick={onClose}
       />
       <div
-        className="fixed z-50 w-52 rounded-xl border border-zinc-200 bg-white py-2 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
-        style={{ top, left }}
+        className="fixed z-50 w-52 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-2 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
+        style={{ top, left, maxHeight: MENU_MAX_HEIGHT }}
         onMouseDown={(e) => e.preventDefault()}
       >
         <p className="px-3 pb-1 text-xs text-zinc-400">在下方插入</p>

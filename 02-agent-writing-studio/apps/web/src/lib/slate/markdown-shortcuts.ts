@@ -1,15 +1,16 @@
 import { Editor, Element, Range, Text, Transforms } from "slate";
 import { createBlockId } from "@hello-agent/shared";
 import type { BlockElement, BlockType, CustomText, EditorValue } from "@hello-agent/shared";
-import { setBlockType } from "./plugins";
+import { parseCalloutMarker } from "./callout";
+import { isVoidBlockType, setBlockType } from "./plugins";
+import { parseMarkdownTable } from "./table";
 
 type BlockEntry = [BlockElement, number[]];
 
-type BlockReplaceOptions = {
-  language?: string;
-  url?: string;
-  alt?: string;
-};
+type BlockReplaceOptions = Pick<
+  BlockElement,
+  "language" | "url" | "alt" | "checked" | "title" | "description"
+>;
 
 function getTopBlock(editor: Editor): BlockEntry | undefined {
   const { selection } = editor;
@@ -31,7 +32,9 @@ function isTextBlock(type: BlockType): boolean {
     type === "heading-three" ||
     type === "heading-four" ||
     type === "heading-five" ||
-    type === "blockquote"
+    type === "blockquote" ||
+    type === "todo-item" ||
+    type === "callout"
   );
 }
 
@@ -48,6 +51,9 @@ const SPACE_PREFIX_RULES: { prefix: string; type: BlockType }[] = [
   { prefix: "*", type: "bulleted-list" },
   { prefix: "+", type: "bulleted-list" },
   { prefix: "1.", type: "numbered-list" },
+  { prefix: "[]", type: "todo-item" },
+  { prefix: "[ ]", type: "todo-item" },
+  { prefix: "!!", type: "callout" },
 ];
 
 type FullLineRule =
@@ -69,6 +75,14 @@ type FullLineRule =
       urlIndex: number;
     }
   | {
+      kind: "todo";
+      pattern: RegExp;
+    }
+  | {
+      kind: "link-card";
+      pattern: RegExp;
+    }
+  | {
       kind: "divider";
       pattern: RegExp;
     };
@@ -80,12 +94,29 @@ const FULL_LINE_RULES: FullLineRule[] = [
   { kind: "text", pattern: /^#{2}\s+(.+)$/, type: "heading-two", contentIndex: 1 },
   { kind: "text", pattern: /^#{1}\s+(.+)$/, type: "heading-one", contentIndex: 1 },
   { kind: "text", pattern: /^>\s+(.+)$/, type: "blockquote", contentIndex: 1 },
+  { kind: "todo", pattern: /^[-*+]\s+\[([ xX])\]\s*(.*)$/ },
+  {
+    kind: "link-card",
+    pattern: /^\[((?:\\.|[^\]\\])*)\]\(<?([^\s<>]+?)>?\s+"((?:\\.|[^"\\])*)"\)$/,
+  },
   { kind: "text", pattern: /^[-*+]\s+(.+)$/, type: "bulleted-list", contentIndex: 1 },
   { kind: "text", pattern: /^(\d+)\.\s+(.+)$/, type: "numbered-list", contentIndex: 2 },
   { kind: "code", pattern: /^```(\w+)?\s*$/ },
   { kind: "image", pattern: /^!\[([^\]]*)\]\(([^)]+)\)$/, altIndex: 1, urlIndex: 2 },
   { kind: "divider", pattern: /^(\*{3,}|-{3,}|_{3,})$/ },
 ];
+
+function unescapeMarkdown(text: string | undefined): string {
+  return (text ?? "").replace(/\\(.)/g, "$1");
+}
+
+function getLinkCardOptions(match: RegExpMatchArray): BlockReplaceOptions {
+  return {
+    title: unescapeMarkdown(match[1]),
+    url: match[2] ?? "",
+    description: unescapeMarkdown(match[3]),
+  };
+}
 
 type InlineRule = {
   pattern: RegExp;
@@ -117,10 +148,17 @@ function replaceBlockWithTypeAndText(
     props.alt = options.alt ?? "";
     props.children = [{ text: "" }];
   }
-
-  Transforms.setNodes(editor, props, { at: path });
+  if (type === "todo-item") {
+    props.checked = options.checked ?? false;
+  }
+  if (type === "link-card") {
+    props.url = options.url ?? "";
+    props.title = options.title ?? "";
+    props.description = options.description ?? "";
+  }
 
   if (type === "divider" || type === "image") {
+    Transforms.setNodes(editor, props, { at: path });
     return;
   }
 
@@ -130,6 +168,9 @@ function replaceBlockWithTypeAndText(
       focus: Editor.end(editor, path),
     },
   });
+  Transforms.setNodes(editor, props, { at: path });
+
+  if (type === "link-card") return;
 
   Transforms.insertText(editor, content, {
     at: Editor.start(editor, path),
@@ -166,6 +207,20 @@ function applyFullLineRule(editor: Editor, path: number[], text: string): boolea
           alt: match[rule.altIndex] ?? "",
           url: match[rule.urlIndex] ?? "",
         });
+        return true;
+      case "todo":
+        replaceBlockWithTypeAndText(editor, path, "todo-item", match[2] ?? "", {
+          checked: match[1] !== " ",
+        });
+        return true;
+      case "link-card":
+        replaceBlockWithTypeAndText(
+          editor,
+          path,
+          "link-card",
+          "",
+          getLinkCardOptions(match),
+        );
         return true;
       case "divider":
         replaceBlockWithTypeAndText(editor, path, "divider", "");
@@ -206,6 +261,18 @@ function parseMarkdownLine(line: string): {
             url: match[rule.urlIndex] ?? "",
           },
         };
+      case "todo":
+        return {
+          type: "todo-item",
+          content: match[2] ?? "",
+          options: { checked: match[1] !== " " },
+        };
+      case "link-card":
+        return {
+          type: "link-card",
+          content: "",
+          options: getLinkCardOptions(match),
+        };
       case "divider":
         return { type: "divider", content: "" };
     }
@@ -226,7 +293,7 @@ function createBlockFromLine(line: string): BlockElement {
     id: createBlockId(),
     type: parsed.type,
     children:
-      parsed.type === "divider" || parsed.type === "image"
+      isVoidBlockType(parsed.type)
         ? [{ text: "" }]
         : [{ text: parsed.content }],
   };
@@ -236,6 +303,9 @@ function createBlockFromLine(line: string): BlockElement {
   if (parsed.type === "image") {
     block.url = parsed.options?.url ?? "";
     block.alt = parsed.options?.alt ?? "";
+  }
+  if (parsed.type === "todo-item" || parsed.type === "link-card") {
+    Object.assign(block, parsed.options);
   }
   return block;
 }
@@ -266,6 +336,34 @@ function parseMarkdownText(text: string): BlockElement[] {
         language,
         children: [{ text: codeLines.join("\n") }],
       });
+      continue;
+    }
+
+    const table = parseMarkdownTable(lines, index);
+    if (table) {
+      blocks.push({
+        id: createBlockId(),
+        type: "table",
+        rows: table.rows,
+        children: [{ text: "" }],
+      });
+      index = table.nextIndex;
+      continue;
+    }
+
+    const quoteLines: string[] = [];
+    while (/^>/.test(lines[index + quoteLines.length] ?? "")) {
+      quoteLines.push(lines[index + quoteLines.length].replace(/^> ?/, ""));
+    }
+    const callout = parseCalloutMarker(quoteLines.join("\n"));
+    if (callout) {
+      blocks.push({
+        id: createBlockId(),
+        type: "callout",
+        tone: callout.tone,
+        children: [{ text: callout.rest }],
+      });
+      index += quoteLines.length;
       continue;
     }
 

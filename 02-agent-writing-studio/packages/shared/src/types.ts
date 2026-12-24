@@ -13,7 +13,13 @@ export type BlockType =
   | "blockquote"
   | "code-block"
   | "divider"
-  | "image";
+  | "image"
+  | "todo-item"
+  | "callout"
+  | "table"
+  | "link-card";
+
+export type CalloutTone = "info" | "success" | "warning" | "danger";
 
 export interface CustomText {
   text: string;
@@ -30,6 +36,15 @@ export interface BlockElement {
   language?: string;
   url?: string;
   alt?: string;
+  /** 待办事项是否完成 */
+  checked?: boolean;
+  /** 提示框样式 */
+  tone?: CalloutTone;
+  /** 表格内容，第一行是表头 */
+  rows?: string[][];
+  /** 链接卡片的标题和说明 */
+  title?: string;
+  description?: string;
 }
 
 export type EditorValue = BlockElement[];

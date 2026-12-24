@@ -22,3 +22,60 @@ body {
 .preview-prose img {
   @apply rounded-lg max-w-full;
 }
+
+.preview-prose .contains-task-list {
+  @apply my-2 space-y-1;
+}
+
+.preview-prose .task-list-item input {
+  @apply mr-2 align-middle;
+}
+
+.preview-prose table {
+  @apply my-4 w-full border-collapse text-sm;
+}
+
+.preview-prose th,
+.preview-prose td {
+  @apply border border-zinc-200 px-3 py-1.5 text-left;
+}
+
+.preview-prose th {
+  @apply bg-zinc-100 font-semibold;
+}
+
+.preview-prose .callout {
+  @apply my-4 rounded-lg border px-4 py-2;
+}
+
+.preview-prose .callout p {
+  @apply whitespace-pre-line;
+}
+
+.preview-prose .callout-info {
+  @apply border-blue-200 bg-blue-50;
+}
+
+.preview-prose .callout-success {
+  @apply border-emerald-200 bg-emerald-50;
+}
+
+.preview-prose .callout-warning {
+  @apply border-amber-200 bg-amber-50;
+}
+
+.preview-prose .callout-danger {
+  @apply border-red-200 bg-red-50;
+}
+
+.preview-prose .link-card {
+  @apply my-4 block rounded-lg border border-zinc-200 bg-white px-4 py-3 hover:border-blue-300;
+}
+
+.preview-prose .link-card-title {
+  @apply block font-semibold text-zinc-900;
+}
+
+.preview-prose .link-card-description {
+  @apply block text-sm text-zinc-500;
+}

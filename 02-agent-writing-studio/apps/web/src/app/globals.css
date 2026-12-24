@@ -45,7 +45,11 @@ body {
 }
 
 .preview-prose .callout {
-  @apply my-4 rounded-lg border px-4 py-2 whitespace-pre-line;
+  @apply my-4 rounded-lg border px-4 py-2;
+}
+
+.preview-prose .callout p {
+  @apply whitespace-pre-line;
 }
 
 .preview-prose .callout-info {

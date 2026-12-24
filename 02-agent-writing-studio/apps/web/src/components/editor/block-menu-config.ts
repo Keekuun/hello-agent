@@ -26,10 +26,10 @@ export interface BlockTypeOption {
 }
 
 const CONTENT_BLOCK_OPTIONS: BlockTypeOption[] = [
-  { label: "待办事项", shortLabel: "☑", type: "todo-item", icon: "todo" },
+  { label: "待办事项", shortLabel: "☐", type: "todo-item", icon: "todo" },
   { label: "提示框", shortLabel: "!", type: "callout", icon: "callout" },
   { label: "表格", shortLabel: "▦", type: "table", icon: "table" },
-  { label: "链接卡片", shortLabel: "↗", type: "link-card", icon: "link" },
+  { label: "链接卡片", shortLabel: "⧉", type: "link-card", icon: "link" },
 ];
 
 export const BLOCK_TYPE_OPTIONS: BlockTypeOption[] = [

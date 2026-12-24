@@ -38,13 +38,13 @@ function BlockTypeIcon({ icon }: { icon: BlockMenuIcon }) {
     case "image":
       return <span className={`${base} bg-zinc-100 text-zinc-700`}>🖼</span>;
     case "todo":
-      return <span className={`${base} bg-zinc-100 text-zinc-700`}>☑</span>;
+      return <span className={`${base} bg-zinc-100 text-zinc-700`}>☐</span>;
     case "callout":
       return <span className={`${base} bg-zinc-100 text-zinc-700`}>!</span>;
     case "table":
       return <span className={`${base} bg-zinc-100 text-zinc-700`}>▦</span>;
     case "link":
-      return <span className={`${base} bg-zinc-100 text-zinc-700`}>↗</span>;
+      return <span className={`${base} bg-zinc-100 text-zinc-700`}>⧉</span>;
     default:
       return null;
   }

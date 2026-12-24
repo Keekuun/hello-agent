@@ -28,6 +28,9 @@
       ],
       "@hello-agent/shared": [
         "../../packages/shared/src/index.ts"
+      ],
+      "@hello-agent/shared/collab-token": [
+        "../../packages/shared/src/collab-token.ts"
       ]
     }
   },

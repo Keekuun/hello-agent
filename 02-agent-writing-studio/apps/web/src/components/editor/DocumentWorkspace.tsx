@@ -203,7 +203,7 @@ export function DocumentWorkspace({
             <SlateEditor
               key={documentId}
               documentId={documentId}
-              initialValue={initialDoc.content as EditorValue}
+              initialValue={content}
               onChange={setContent}
               onSave={saveContent}
               highlightedBlockIds={highlightedIds}

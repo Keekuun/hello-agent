@@ -11,7 +11,7 @@
     "db:generate": "pnpm --filter web db:generate",
     "db:migrate": "pnpm --filter web db:migrate",
     "db:push": "pnpm --filter web db:push",
-    "test": "pnpm --filter web test"
+    "test": "pnpm --filter @hello-agent/shared build && pnpm --filter web test && pnpm --filter collab-server test"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -10,8 +10,6 @@ import {
 import { createEditor, Editor, Range, Transforms } from "slate";
 import { withHistory } from "slate-history";
 import { Editable, ReactEditor, Slate, withReact } from "slate-react";
-import { withYjs, YjsEditor } from "@slate-yjs/core";
-import * as Y from "yjs";
 import isHotkey from "is-hotkey";
 import type { BlockType, EditorValue } from "@hello-agent/shared";
 import { withBlocks, insertBlock, toggleMark, resetDocumentToEmptyParagraph, selectAllDocument, shouldClearDocumentOnDelete } from "@/lib/slate/plugins";
@@ -41,12 +39,8 @@ import {
   type BlockMenuAnchor,
   type InsertMenuAnchor,
 } from "./EditorChromeContext";
-import {
-  createCollabConnection,
-  AWARENESS_COLORS,
-  type CollabConnection,
-  type CollabConnectionStatus,
-} from "@/lib/collab/provider";
+import type { CollabConnectionStatus } from "@/lib/collab/provider";
+import { useCollabEditor } from "@/lib/collab/useCollabEditor";
 import { CollabAvatars } from "./CollabAvatars";
 
 const HOTKEYS: Record<string, "bold" | "italic" | "code"> = {
@@ -54,17 +48,6 @@ const HOTKEYS: Record<string, "bold" | "italic" | "code"> = {
   "mod+i": "italic",
   "mod+`": "code",
 };
-
-function initYDocFromValue(doc: Y.Doc, value: EditorValue) {
-  const shared = doc.get("content", Y.XmlText) as Y.XmlText;
-  if (shared.length > 0) return;
-  const temp = withReact(withBlocks(createEditor()));
-  temp.children = value;
-  Editor.normalize(temp, { force: true });
-  const e = withYjs(temp, shared);
-  YjsEditor.connect(e);
-  YjsEditor.disconnect(e);
-}
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -85,45 +68,18 @@ export function SlateEditor({
   userName?: string;
   updatedAt?: string;
 }) {
-  const [collabStatus, setCollabStatus] = useState<CollabConnectionStatus>(
-    () =>
-      process.env.NEXT_PUBLIC_ENABLE_COLLAB === "true" ||
-      process.env.NEXT_PUBLIC_ENABLE_COLLAB === "1"
-        ? "connecting"
-        : "local",
+  const latestValueRef = useRef(initialValue);
+  const { status: collabStatus, session: collabSession } = useCollabEditor({
+    documentId,
+    userName,
+    latestValueRef,
+  });
+  // 协同模式下，首次同步完成前用它只读展示数据库里的内容
+  const [localEditor] = useState(
+    () => withHistory(withReact(withBlocks(createEditor()))) as CustomEditor,
   );
-  const collab = useMemo<CollabConnection>(
-    () =>
-      createCollabConnection(
-        documentId,
-        {
-          name: userName,
-          color:
-            AWARENESS_COLORS[
-              Math.floor(Math.random() * AWARENESS_COLORS.length)
-            ],
-        },
-        setCollabStatus,
-      ),
-    [documentId, userName],
-  );
-
-  const collabRemote = collab.mode === "remote";
-  const collabReady = !collabRemote || collabStatus === "synced";
-
-  const sharedType = useMemo(
-    () => collab.doc.get("content", Y.XmlText) as Y.XmlText,
-    [collab.doc],
-  );
-
-  const editor = useMemo(() => {
-    const base = withReact(withBlocks(createEditor()));
-    const enhanced = collabRemote ? base : withHistory(base);
-    if (collabRemote) {
-      return withYjs(enhanced, sharedType) as CustomEditor;
-    }
-    return enhanced as CustomEditor;
-  }, [sharedType, collabRemote]);
+  const editor = collabSession?.editor ?? localEditor;
+  const editable = collabStatus === "local" || collabStatus === "synced";
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [slashOpen, setSlashOpen] = useState(false);
@@ -132,38 +88,19 @@ export function SlateEditor({
   const [insertMenu, setInsertMenu] = useState<InsertMenuAnchor | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notifyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const connected = useRef(false);
-  const mountedValue = useRef(initialValue);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
 
   useEffect(() => {
-    connected.current = false;
-  }, [documentId]);
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
+  // 同步完成后，编辑器内容可能与打开页面时不同，通知外层刷新大纲和预览
   useEffect(() => {
-    return () => {
-      collab.destroy();
-    };
-  }, [collab]);
-
-  useEffect(() => {
-    if (!collabRemote || collabStatus !== "synced" || connected.current) {
-      return;
-    }
-
-    initYDocFromValue(collab.doc, mountedValue.current);
-    YjsEditor.connect(editor);
-    connected.current = true;
-    onChangeRef.current(editor.children as EditorValue);
-
-    return () => {
-      if (connected.current) {
-        YjsEditor.disconnect(editor);
-        connected.current = false;
-      }
-    };
-  }, [collabRemote, collabStatus, collab.doc, documentId, editor]);
+    if (!collabSession || !editable) return;
+    const syncedValue = collabSession.editor.children as EditorValue;
+    latestValueRef.current = syncedValue;
+    onChangeRef.current(syncedValue);
+  }, [collabSession, editable]);
 
   const scheduleSave = useCallback(
     (next: EditorValue) => {
@@ -183,13 +120,16 @@ export function SlateEditor({
 
   const handleChange = useCallback(
     (newValue: EditorValue) => {
+      // 只读期间内容可能已经过期（点击也会触发 onChange），保存会覆盖别人的新内容
+      if (!editable) return;
+      latestValueRef.current = newValue;
       if (notifyTimer.current) clearTimeout(notifyTimer.current);
       notifyTimer.current = setTimeout(() => {
         onChangeRef.current(newValue);
       }, 200);
       scheduleSave(newValue);
     },
-    [scheduleSave],
+    [editable, scheduleSave],
   );
 
   const handleBlockMenuAction = useCallback(
@@ -239,10 +179,14 @@ export function SlateEditor({
   const chromeValue = useMemo(
     () => ({
       highlightedBlockIds,
-      openBlockMenu: setBlockMenu,
-      openInsertMenu: setInsertMenu,
+      openBlockMenu: (anchor: BlockMenuAnchor) => {
+        if (editable) setBlockMenu(anchor);
+      },
+      openInsertMenu: (anchor: InsertMenuAnchor) => {
+        if (editable) setInsertMenu(anchor);
+      },
     }),
-    [highlightedBlockIds],
+    [editable, highlightedBlockIds],
   );
 
   const renderElement = useCallback(
@@ -344,22 +288,28 @@ export function SlateEditor({
                   ? "bg-emerald-500"
                   : collabStatus === "connecting"
                     ? "bg-amber-400"
-                    : collabStatus === "disconnected"
+                    : collabStatus === "disconnected" ||
+                        collabStatus === "unauthorized"
                       ? "bg-red-400"
                       : "bg-zinc-300"
               }`}
             />
             {collabStatusLabel(collabStatus)}
           </span>
-          {collab.provider && <CollabAvatars provider={collab.provider} />}
+          {collabSession && <CollabAvatars provider={collabSession.provider} />}
         </div>
         <SaveIndicator status={saveStatus} />
       </div>
 
       <EditorChromeContext.Provider value={chromeValue}>
         <Slate
+          key={collabSession?.id ?? "local"}
           editor={editor}
-          initialValue={mountedValue.current}
+          initialValue={
+            collabSession
+              ? (collabSession.editor.children as EditorValue)
+              : initialValue
+          }
           onChange={(v) => handleChange(v as EditorValue)}
         >
           <div className="editor-canvas flex-1 overflow-y-auto">
@@ -371,11 +321,11 @@ export function SlateEditor({
               )}
 
               <Editable
-                readOnly={!collabReady}
+                readOnly={!editable}
                 renderElement={renderElement}
                 renderLeaf={renderLeaf}
                 placeholder={
-                  collabReady
+                  editable
                     ? "输入正文，或按 / 插入内容块"
                     : "正在连接协同服务…"
                 }
@@ -441,6 +391,8 @@ function collabStatusLabel(status: CollabConnectionStatus): string {
       return "协同连接中…";
     case "disconnected":
       return "协同已断开";
+    case "unauthorized":
+      return "协同认证失败，请重新登录";
     default:
       return "本地编辑";
   }

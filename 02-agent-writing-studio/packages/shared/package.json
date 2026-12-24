@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./collab-token": {
+      "types": "./dist/collab-token.d.ts",
+      "import": "./dist/collab-token.js"
     }
   },
   "scripts": {
@@ -19,6 +23,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@types/node": "^20",
     "typescript": "^5.9.3"
   }
 }

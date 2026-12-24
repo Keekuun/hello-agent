@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import type { EditorValue } from "@hello-agent/shared";
 import { exportMarkdown, slateToHtml } from "@/lib/slate/markdown";
@@ -52,7 +52,9 @@ export function DocumentWorkspace({
     tags: initialDoc.tags.join(", "),
   });
   const [highlightedIds, setHighlightedIds] = useState<string[]>([]);
-  const snapshotRef = useRef<EditorValue | null>(null);
+  const [snapshotBeforeAi, setSnapshotBeforeAi] = useState<EditorValue | null>(
+    null,
+  );
 
   const saveContent = useCallback(
     async (value: EditorValue) => {
@@ -88,7 +90,7 @@ export function DocumentWorkspace({
     title?: string;
     highlightIds?: string[];
   }) => {
-    if (!snapshotRef.current) snapshotRef.current = content;
+    setSnapshotBeforeAi((previous) => previous ?? content);
     if (patches.content) setContent(patches.content);
     if (patches.title) setTitle(patches.title);
     if (patches.highlightIds) {
@@ -99,10 +101,10 @@ export function DocumentWorkspace({
   };
 
   const revertAi = () => {
-    if (snapshotRef.current) {
-      setContent(snapshotRef.current);
-      saveContent(snapshotRef.current);
-      snapshotRef.current = null;
+    if (snapshotBeforeAi) {
+      setContent(snapshotBeforeAi);
+      saveContent(snapshotBeforeAi);
+      setSnapshotBeforeAi(null);
     }
   };
 
@@ -235,7 +237,7 @@ export function DocumentWorkspace({
             title={title}
             onApply={handleAiPatches}
             onRevert={revertAi}
-            canRevert={!!snapshotRef.current}
+            canRevert={snapshotBeforeAi !== null}
           />
         </aside>
       </div>

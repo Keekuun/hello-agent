@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Editor, Range } from "slate";
 import { ReactEditor, useComposing, useFocused, useSlate } from "slate-react";
@@ -15,40 +15,40 @@ export function SelectionToolbar() {
     null,
   );
 
-  useEffect(() => {
-    if (
-      isComposing ||
-      ReactEditor.isComposing?.(editor) ||
-      !focused ||
-      !editor.selection ||
-      Range.isCollapsed(editor.selection) ||
-      !ReactEditor.isFocused(editor)
-    ) {
-      setPosition(null);
-      return;
-    }
+  const hasActiveSelection =
+    !isComposing &&
+    !ReactEditor.isComposing?.(editor) &&
+    focused &&
+    !!editor.selection &&
+    !Range.isCollapsed(editor.selection) &&
+    ReactEditor.isFocused(editor);
+
+  // 用 layout effect 在绘制前更新坐标，避免工具栏先在上一次的位置闪一下
+  useLayoutEffect(() => {
+    if (!hasActiveSelection) return;
 
     const domSelection = window.getSelection();
-    if (!domSelection || domSelection.rangeCount === 0) {
-      setPosition(null);
-      return;
-    }
-
-    const domRange = domSelection.getRangeAt(0);
-    const rect = domRange.getBoundingClientRect();
-    if (!rect.width && !rect.height) {
-      setPosition(null);
-      return;
-    }
+    const rect =
+      domSelection && domSelection.rangeCount > 0
+        ? domSelection.getRangeAt(0).getBoundingClientRect()
+        : null;
+    const isMeasurable = !!rect && (rect.width > 0 || rect.height > 0);
 
     const toolbarWidth = ref.current?.offsetWidth ?? 220;
-    setPosition({
-      top: rect.top + window.scrollY - 48,
-      left: rect.left + window.scrollX + rect.width / 2 - toolbarWidth / 2,
-    });
-  }, [editor, editor.selection, focused, isComposing]);
+    setPosition(
+      isMeasurable
+        ? {
+            top: rect.top + window.scrollY - 48,
+            left:
+              rect.left + window.scrollX + rect.width / 2 - toolbarWidth / 2,
+          }
+        : null,
+    );
+  }, [editor.selection, hasActiveSelection]);
 
-  if (!position || typeof document === "undefined") return null;
+  if (!hasActiveSelection || !position || typeof document === "undefined") {
+    return null;
+  }
 
   return createPortal(
     <div

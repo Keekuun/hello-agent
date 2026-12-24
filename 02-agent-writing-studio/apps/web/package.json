@@ -16,6 +16,7 @@
     "@ai-sdk/openai": "^1.3.22",
     "@hello-agent/shared": "workspace:*",
     "@hocuspocus/provider": "^2.15.2",
+    "@next/env": "16.2.6",
     "@slate-yjs/core": "^1.0.2",
     "ai": "^4.3.16",
     "better-auth": "^1.2.8",
